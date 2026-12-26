@@ -58,7 +58,7 @@ esac
 const CALLER_LINES = {
   'plugin/templates/dependabot-review.yml': (pin) => `    uses: raphaelcm/dep-steward/.github/workflows/review.yml@${pin}`,
   'plugin/templates/dependabot-automerge.yml': (pin) => `    uses: raphaelcm/dep-steward/.github/workflows/automerge.yml@${pin}`,
-  'plugin/templates/dependabot-seal.yml': (pin) => `      - uses: raphaelcm/dep-steward/actions/seal@${pin}`,
+  'templates/dependabot-seal.yml': (pin) => `      - uses: raphaelcm/dep-steward/actions/seal@${pin}`,
 };
 
 const NOTES = '## v0.2.0: Merging a release publishes it\n\nThe notes, as adopters read them.\n\n### Upgrading\n\nMerge the Dependabot PR.\n';

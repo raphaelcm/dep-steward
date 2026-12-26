@@ -182,8 +182,8 @@ test('a secret CI reads that the seal file does not pass fails the run, naming t
   assert.ok(!log.includes(ACTIONS_SECRETS.OPENAI_API_KEY));
 });
 
-test('the install skill uploads only what Dependabot\'s store lacks, and deletes the run', () => {
-  const skill = readFileSync(join(REPO, 'plugin/skills/install/SKILL.md'), 'utf8');
-  assert.match(skill, /does not list, run `gh api -X PUT repos\/<NWO>\/dependabot\/secrets\/<NAME>/);
-  assert.match(skill, /gh api -X DELETE repos\/<NWO>\/actions\/runs\/<id>/);
+test('the README walks the user through uploading only what Dependabot\'s store lacks, and deleting the run', () => {
+  const readme = readFileSync(join(REPO, 'README.md'), 'utf8');
+  assert.match(readme, /does not list, run `gh api -X PUT repos\/<OWNER\/REPO>\/dependabot\/secrets\/<NAME>/);
+  assert.match(readme, /gh api -X DELETE repos\/<OWNER\/REPO>\/actions\/runs\/<id>/);
 });
