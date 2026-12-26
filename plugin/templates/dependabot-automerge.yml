@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   gate:
-    uses: raphaelcm/dep-steward/.github/workflows/automerge.yml@e805548e6fc467c9e2e9816fe778884ba32bd9f2 # v0.18.2
+    uses: raphaelcm/dep-steward/.github/workflows/automerge.yml@9eaee0cd4b13b5d57d291ef67e4695096a67ece4 # v0.19.0
     with:
       ci-name: "__CI_NAME__"
       assignee: "__ASSIGNEE__"
