@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const REUSABLE = ['.github/workflows/review.yml', '.github/workflows/automerge.yml'];
-export const CALLERS = ['plugin/templates/dependabot-review.yml', 'plugin/templates/dependabot-automerge.yml', 'plugin/templates/dependabot-seal.yml'];
+export const CALLERS = ['plugin/templates/dependabot-review.yml', 'plugin/templates/dependabot-automerge.yml', 'templates/dependabot-seal.yml'];
 export const TOOLS_REF = /(uses: raphaelcm\/dep-steward\/actions\/tools@)(\S+)/g;
 export const CALLER_REF = /(uses: raphaelcm\/dep-steward\/(?:\.github\/workflows\/[a-z-]+\.yml|actions\/seal)@)(\S+)( # v\S+)?/g;
 

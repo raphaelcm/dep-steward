@@ -23,7 +23,7 @@ export const WORKFLOW_PATHS = {
 export const CALLER_PATHS = {
   review: join(REPO, 'plugin/templates/dependabot-review.yml'),
   automerge: join(REPO, 'plugin/templates/dependabot-automerge.yml'),
-  seal: join(REPO, 'plugin/templates/dependabot-seal.yml'),
+  seal: join(REPO, 'templates/dependabot-seal.yml'),
 };
 export const workflowText = (name) => readFileSync(WORKFLOW_PATHS[name], 'utf8');
 export const SEAL_ACTION = 'raphaelcm/dep-steward/actions/seal';

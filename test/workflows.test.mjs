@@ -12,7 +12,7 @@ import { workflowText, callerText, toolText, jobsOf, runShippedJob, inputDefault
  * What an adopter runs is dep-steward's reusable workflows
  * (.github/workflows/{review,automerge}.yml, actions/seal) at a pinned
  * commit, called by the three short files the plugin installs
- * (plugin/templates/dependabot-{review,automerge,seal}.yml), with the scripts
+ * (plugin/templates/dependabot-{review,automerge}.yml, and templates/dependabot-seal.yml, which you install yourself), with the scripts
  * and prompts of actions/tools. Nothing is rendered: these tests read those
  * files as they ship. Behaviour is executed elsewhere (workflow-shell,
  * autofix-push, regenerate, gate-wake); this file pins the structure each

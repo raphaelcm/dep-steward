@@ -102,7 +102,22 @@ test('the plugin folder holds only what the plugin runs', () => {
   assert.deepEqual(entries, ['.claude-plugin', 'skills', 'templates'],
     'only the manifest, skills, and caller templates belong in plugin/');
   assert.deepEqual(readdirSync(join(PLUGIN, 'templates')).sort(),
-    ['dependabot-automerge.yml', 'dependabot-review.yml', 'dependabot-seal.yml', 'dependabot.yml']);
+    ['dependabot-automerge.yml', 'dependabot-review.yml', 'dependabot.yml']);
+});
+
+test('the skills leave every GitHub setting and secret to the user', () => {
+  // Anthropic's directory refused v0.18.2, and upheld that on appeal
+  // (CASE-7D687A9C), because the install skill had Claude change repository
+  // settings, store tokens, and copy CI secrets into the Dependabot store.
+  // The skills now only write and delete files in the working tree (summary
+  // only lists PRs); the user does the GitHub side from the README. The seal template, which moves
+  // secrets, lives outside plugin/ for the same reason.
+  for (const skill of readdirSync(join(PLUGIN, 'skills'))) {
+    const body = readFileSync(join(PLUGIN, 'skills', skill, 'SKILL.md'), 'utf8');
+    assert.doesNotMatch(body, /\bgh (api|secret|label|auth|workflow|run|repo)\b|\bgh pr (merge|edit|close|create)\b/, `skills/${skill}/SKILL.md runs a GitHub command that changes or reads settings`);
+    assert.doesNotMatch(body, /_TOKEN\b|secret set|secret delete|allow_auto_merge|setup-token/, `skills/${skill}/SKILL.md handles a credential or a repo setting`);
+    assert.doesNotMatch(body, /dependabot-seal/, `skills/${skill}/SKILL.md installs or runs the seal`);
+  }
 });
 
 test('skills never download and run code', () => {
@@ -113,7 +128,7 @@ test('skills never download and run code', () => {
     assert.doesNotMatch(body, /curl|wget|raw\.githubusercontent|\| *(ba|z)?sh\b/,`skills/${skill}/SKILL.md downloads code`);
   }
   const install = readFileSync(join(PLUGIN, 'skills', 'install', 'SKILL.md'), 'utf8');
-  for (const t of ['dependabot-review.yml', 'dependabot-automerge.yml', 'dependabot-seal.yml', 'dependabot.yml']) {
+  for (const t of ['dependabot-review.yml', 'dependabot-automerge.yml', 'dependabot.yml']) {
     assert.ok(install.includes(t), `the install skill writes templates/${t}`);
   }
 });

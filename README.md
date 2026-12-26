@@ -23,22 +23,22 @@ Then, in the repo you want to protect:
 /dep-steward:install
 ```
 
-It checks the prerequisites, shows you each file it will write, writes them, and sets up the label, secrets and repo setting. Running it again is safe. (From a shell, the first two are `claude plugin marketplace add raphaelcm/dep-steward` and `claude plugin install dep-steward@dep-steward`.)
+It reads your workflows, shows you each file it will write, and writes them. Then you [finish the setup on GitHub](#finish-the-setup-on-github): a label, the token, and one repo setting. Running it again is safe. (From a shell, the first two are `claude plugin marketplace add raphaelcm/dep-steward` and `claude plugin install dep-steward@dep-steward`.)
 
 ### What gets installed
 
-The pipeline's code lives in this repository, and GitHub runs it as [reusable workflows](https://docs.github.com/en/actions/sharing-automations/reusing-workflows) at a commit your repo pins. Your repo gets three short workflow files that call it, plus your Dependabot config. Each file's settings are its `with:` values.
+The pipeline's code lives in this repository, and GitHub runs it as [reusable workflows](https://docs.github.com/en/actions/sharing-automations/reusing-workflows) at a commit your repo pins. Your repo gets two short workflow files that call it, plus your Dependabot config. Each file's settings are its `with:` values.
 
 ### Prerequisites
 
-- **[GitHub CLI](https://cli.github.com) (`gh`), authenticated** with `repo` + `workflow` scopes (`gh auth login`). The install uses it to write the label, secrets, and repo setting.
-- **A `CLAUDE_CODE_OAUTH_TOKEN`**: the OAuth token `anthropics/claude-code-action` uses, from a Claude Pro or Max subscription. `claude setup-token` mints one in your browser, and you store it yourself with `gh secret set`, in both secret stores (see FAQ). `/dep-steward:install` gives you the exact lines; it never handles the token. Setup-token OAuth tokens last a year; a copied keychain access token is short-lived and will expire.
+- **[GitHub CLI](https://cli.github.com) (`gh`), authenticated** with `repo` + `workflow` scopes (`gh auth login`). You use it for the [setup steps on GitHub](#finish-the-setup-on-github).
+- **A `CLAUDE_CODE_OAUTH_TOKEN`**: the OAuth token `anthropics/claude-code-action` uses, from a Claude Pro or Max subscription. `claude setup-token` mints one in your browser, and you store it yourself with `gh secret set`, in both secret stores (see FAQ). [Finish the setup on GitHub](#finish-the-setup-on-github) gives the exact lines; the plugin never handles the token. Setup-token OAuth tokens last a year; a copied keychain access token is short-lived and will expire.
 - **Optional: a `DEP_STEWARD_PUSH_TOKEN` secret**, for CI to start on autofix's fixes by itself (see [CI on the fix](#ci-on-the-fix)). It's a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with Contents: read and write on the repo, set with `gh secret set DEP_STEWARD_PUSH_TOKEN`.
 - **A CI workflow** whose green status should gate merges. The install reads your workflows' names and asks when more than one could be it.
 
 ### Upgrades
 
-Your repo pins dep-steward to a commit, so a new release reaches you only when you accept it. Dependabot proposes each release as a PR that changes the three workflow files, and the gate always leaves that PR to you: a pipeline never approves its own upgrade.
+Your repo pins dep-steward to a commit, so a new release reaches you only when you accept it. Dependabot proposes each release as a PR that changes the workflow files, and the gate always leaves that PR to you: a pipeline never approves its own upgrade.
 
 ## How it works
 
@@ -89,18 +89,62 @@ Files written into your repo (review and commit them like any change):
 |---|---|
 | `.github/workflows/dependabot-review.yml` | calls dep-steward's review workflow: the review, and autofix's fixer and its push |
 | `.github/workflows/dependabot-automerge.yml` | calls dep-steward's auto-merge workflow: the gate, the only thing that merges, and it runs no agent |
-| `.github/workflows/dependabot-seal.yml` | runs dep-steward's seal step, which copies CI's secrets for Dependabot; it runs only when started by hand |
 | `.github/dependabot.yml` | groups minor/patch bumps; majors stay individual |
 
-GitHub settings it configures (via `gh`):
+That is all the plugin changes. It does not touch your source, your existing CI workflow, your git history, or anything on GitHub: the steps below are yours.
 
-- Creates the `needs-human-review` label.
-- Checks that `CLAUDE_CODE_OAUTH_TOKEN` is in **both** the Actions secret store **and** the Dependabot secret store, and gives you the commands when it isn't (see FAQ: this is the #1 thing people get wrong).
-- Once the files are merged, offers to copy the secrets your CI reads into the Dependabot secret store, so CI can pass on Dependabot's PRs at all (see FAQ). Nobody handles a value: the seal step, handed each of those secrets by name, seals each one for that store and the install uploads only the sealed copy.
-- Enables "Allow auto-merge" on the repo.
-- Checks branch protection and **advises** if CI isn't a required check (it never changes your protection rules).
+## Finish the setup on GitHub
 
-It does not touch your source, your existing CI workflow, or your git history.
+Run these yourself, in the repo, with `gh` (replace `<OWNER/REPO>`). The pipeline runs once they are done and the files above are on your default branch.
+
+1. **The label** the pipeline escalates with:
+
+   ```sh
+   gh label create needs-human-review --color FBCA04 --description "Dependabot PR the reviewer escalated for a human"
+   ```
+
+2. **Allow auto-merge** on the repo (Settings → General → Pull Requests), so the gate can arm GitHub's auto-merge rather than merging directly:
+
+   ```sh
+   gh api -X PATCH repos/<OWNER/REPO> -F allow_auto_merge=true
+   ```
+
+3. **The token**, in **both** secret stores (see FAQ: this is the #1 thing people get wrong). `claude setup-token` opens your browser and prints it; each `gh secret set` asks for it:
+
+   ```sh
+   claude setup-token
+   gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo <OWNER/REPO>
+   gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo <OWNER/REPO> --app dependabot
+   ```
+
+4. **Optional: the push token**, so CI starts on autofix's fixes by itself ([CI on the fix](#ci-on-the-fix)). Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with Contents: read and write on this repo, then `gh secret set DEP_STEWARD_PUSH_TOKEN --repo <OWNER/REPO>`.
+
+5. **Required checks.** If your CI workflow's checks are not required status checks on the default branch, consider requiring them: that is what stops a red build from being merged by hand.
+
+### CI secrets for Dependabot
+
+Dependabot's PRs see only the Dependabot secret store. If your CI workflow reads secrets (look for `secrets.` in it), CI fails on every Dependabot PR until they are there too, and the gate, which merges only on green CI, never merges one. Copying them by hand works. The seal workflow copies them without anyone seeing a value:
+
+1. Copy [`templates/dependabot-seal.yml`](templates/dependabot-seal.yml) to `.github/workflows/dependabot-seal.yml`. Replace `__CI_NAME__` with your CI workflow's `name:`, and the `SEAL___SECRET_NAME__` line with one line per secret CI reads (every `secrets.<NAME>` in the CI workflow and the local reusable workflows it calls, leaving out `GITHUB_TOKEN`), in the form `SEAL_OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}`. Commit it to the default branch.
+2. `gh api repos/<OWNER/REPO>/dependabot/secrets/public-key` gives `key_id` and `key`.
+3. `gh workflow run dependabot-seal.yml --repo <OWNER/REPO> -f public-key=<key>`, and wait for it to finish (`gh run list --workflow dependabot-seal.yml`).
+4. Its log (`gh run view <id> --log`) has `DEP-STEWARD-SEALED <NAME> <value>` lines, each value sealed with that key so only GitHub can open it. For each NAME that `gh secret list --app dependabot` does not list, run `gh api -X PUT repos/<OWNER/REPO>/dependabot/secrets/<NAME> -f encrypted_value=<value> -f key_id=<key_id>`. `DEP-STEWARD-UNSET <NAME>` means no Actions secret by that name exists. A failed run with `DEP-STEWARD-NOT-PASSED <NAME>` means CI reads a secret the seal file does not pass: add its line as the error says, commit, and run it again.
+5. Delete the run: `gh api -X DELETE repos/<OWNER/REPO>/actions/runs/<id>`.
+
+The trade-off: a new dependency version's code can read these secrets while CI runs on its PR.
+
+## Uninstall
+
+`/dep-steward:uninstall` deletes the files above from your working tree. Then, on GitHub:
+
+```sh
+gh label delete needs-human-review --yes
+gh secret delete CLAUDE_CODE_OAUTH_TOKEN --repo <OWNER/REPO>
+gh secret delete CLAUDE_CODE_OAUTH_TOKEN --repo <OWNER/REPO> --app dependabot   # the store people forget
+gh secret delete DEP_STEWARD_PUSH_TOKEN --repo <OWNER/REPO>                     # only if you set it
+```
+
+If you copied CI secrets into the Dependabot store, `gh secret list --app dependabot` lists them; delete with `gh secret delete <NAME> --app dependabot` the ones you no longer want there. Auto-merge stays allowed (other workflows may rely on it); turn it off in Settings → General → Pull Requests if you like. Open PRs labelled `needs-human-review` lose the label, so triage them first.
 
 ## Autofix (on by default)
 
@@ -148,15 +192,15 @@ The token is read only by the push step, used only to push to your repository, a
 
 | Command | What it does |
 |---|---|
-| `/dep-steward:install` | Checks the prerequisites in whatever repo you're in, shows you each file it will write, then installs. Hands you the commands for the step that needs a browser (minting the token). |
+| `/dep-steward:install` | Reads the workflows in whatever repo you're in, shows you each file it will write, then writes them. The GitHub side is yours: [Finish the setup on GitHub](#finish-the-setup-on-github). |
 | `/dep-steward:summary` | Read-only readout: what was auto-merged, what was escalated and why, any security updates it landed, and an honest time-saved estimate. Takes a window: `/dep-steward:summary 90d`. |
-| `/dep-steward:uninstall` | Removes the pipeline from a repo: the files above, the label, and the token from **both** secret stores (forgetting the second one is the usual half-uninstall). |
+| `/dep-steward:uninstall` | Deletes the pipeline's files from a repo, and points you to the GitHub-side steps in [Uninstall](#uninstall). |
 
 They act on whatever repo you're currently in, and never write to your `~/.claude/`.
 
 The plugin is the [`plugin/`](plugin) folder: its manifest, its three skills, and the workflow files the install writes. The pipeline's code is in [`actions/`](actions) and [`.github/workflows/`](.github/workflows), which is what your repo's workflow files call.
 
-**Without the plugin?** Copy the three files in [`plugin/templates/`](plugin/templates) into `.github/workflows/`, replace `__CI_NAME__` with your CI workflow's `name:` and `__ASSIGNEE__` with your GitHub login, and write `.github/dependabot.yml` with the entries the [install skill's table](plugin/skills/install/SKILL.md) lists. Then create the label, set the secrets, and enable auto-merge, as [What the install changes](#what-the-install-changes) lists. The summary command is a plain file you can drop into any Claude command library:
+**Without the plugin?** Copy `dependabot-review.yml` and `dependabot-automerge.yml` from [`plugin/templates/`](plugin/templates) into `.github/workflows/`, replace `__CI_NAME__` with your CI workflow's `name:` and `__ASSIGNEE__` with your GitHub login, and write `.github/dependabot.yml` with the entries the [install skill's table](plugin/skills/install/SKILL.md) lists. Then [finish the setup on GitHub](#finish-the-setup-on-github). The summary command is a plain file you can drop into any Claude command library:
 
 ```sh
 mkdir -p ~/.claude/commands
@@ -167,10 +211,10 @@ curl -fsSL https://raw.githubusercontent.com/raphaelcm/dep-steward/main/plugin/s
 ## FAQ
 
 **Why does the token need to be in two places?**
-A Dependabot-triggered workflow run reads secrets from the *Dependabot* secret store, not the Actions store — the Actions store is invisible to it. If the token is only in Actions, the review job silently gets an empty token on real Dependabot PRs. `/dep-steward:install` checks both so you never hit this. (It cost us weeks before we understood it.)
+A Dependabot-triggered workflow run reads secrets from the *Dependabot* secret store, not the Actions store — the Actions store is invisible to it. If the token is only in Actions, the review job silently gets an empty token on real Dependabot PRs. The [setup steps](#finish-the-setup-on-github) put it in both so you never hit this. (It cost us weeks before we understood it.)
 
 **My CI needs a secret (an API key, say). Will it pass on Dependabot's PRs?**
-Yes, once it's in the Dependabot secret store, and `/dep-steward:install` offers to put it there once its files are merged. GitHub runs a Dependabot PR's workflows with that store only, so a CI that reads an Actions secret fails on every Dependabot PR, and the gate, which merges only on green CI, never merges one. The seal step finds the secrets your CI workflow reads (and the local reusable workflows it calls), and the install copies any the Dependabot store lacks. It asks first, because a new dependency version's code can then read them while CI runs. It never overwrites a secret already in the Dependabot store.
+Yes, once it's in the Dependabot secret store. GitHub runs a Dependabot PR's workflows with that store only, so a CI that reads an Actions secret fails on every Dependabot PR, and the gate, which merges only on green CI, never merges one. [CI secrets for Dependabot](#ci-secrets-for-dependabot) shows how to copy them there, by hand or with the seal workflow, which checks that you passed every secret your CI reads. Weigh the trade-off first: a new dependency version's code can then read them while CI runs.
 
 **Must my CI workflow be named `CI`?**
 No. The install reads your CI workflow's name and writes it into the workflow files (`ci-name` and the `workflows:` triggers). The gate keys off this exact name, so it does need *a* CI workflow to exist.
@@ -205,7 +249,7 @@ This is deliberately an allow-list of permanent reasons, so anything new stays s
 
 **Who tells you about a red build?** Exactly one job, so you're never paged twice for the same failure. With autofix on (the default) it's the autofix job — it tries a fix first, and assigns + labels + comments when it can't. With `autofix: false` nothing else is watching CI, so the gate takes that job over.
 
-The default assignee is you (the person who ran the install). Set a different maintainer as `assignee` in both workflow files, or `assignee: ""` to assign nobody (then you triage by the label filter `is:open label:needs-human-review`).
+The install asks whom to assign. Set a different maintainer as `assignee` in both workflow files, or `assignee: ""` to assign nobody (then you triage by the label filter `is:open label:needs-human-review`).
 
 **A review job went red / a PR got no verdict — how do I tell why?**
 The review job's final step prints the agent's *actual* error, read from `claude-code-action`'s execution log (the run log otherwise shows only that it failed, never why). Open the failed run and read that step. By far the most common cause is an **invalid or expired `CLAUDE_CODE_OAUTH_TOKEN`**, which shows as `401 Invalid bearer token` — re-mint it with `claude setup-token` and store it in both secret stores again. If there is no agent error but the PR does carry a decision block from that run, the block was posted under an identity the gate ignores: the review step must give its agent the job's `GITHUB_TOKEN` (its `github_token` input). The autofix job surfaces agent errors the same way. Once the cause is fixed, review the PR again with `gh workflow run dependabot-review.yml -f pr_number=<n>`; the gate wakes when that review finishes.
@@ -214,7 +258,7 @@ The review job's final step prints the agent's *actual* error, read from `claude
 It's conservative by default: a major bump merges only if the model affirmatively recommends it *and* finds no affected usage. To make majors always wait for a human, require a human review on those PRs via branch protection. (The reviewer's instructions ship with each dep-steward release, so they are the same in every repo.)
 
 **How do I uninstall?**
-Delete the files above, remove the `needs-human-review` label, and delete the `CLAUDE_CODE_OAUTH_TOKEN` secret from both stores and `DEP_STEWARD_PUSH_TOKEN` if you set it, plus any CI secrets the install copied into the Dependabot store. No other footprint. `/dep-steward:uninstall` walks it for you, including the second secret store people forget.
+See [Uninstall](#uninstall). No other footprint.
 
 ## Development
 
@@ -234,9 +278,9 @@ The tests run the shipped files themselves, through a step simulator (`test/lib/
 - `test/autofix-bounds.test.mjs`, `test/review-lint.test.mjs`: the bounds check and the reviewer's prose guard, in each of their modes.
 - `test/agent-writes.test.mjs`, `test/review-diagnose.test.mjs`, `test/prompt-hygiene.test.mjs`, `test/gate-wake.test.mjs`: the review job against a reviewer that rewrites what it can reach, a denied diff, prompt leaks, and which runs wake the gate.
 - `test/permissions.test.mjs`: no job that runs an agent can push, merge, or mint a token that could; each caller grants at least what its workflow's jobs need.
-- `test/ci-secrets.test.mjs`: the installed seal job, with the real seal step, seals exactly the secrets CI reads, with the Dependabot store's key.
+- `test/ci-secrets.test.mjs`: the seal job ([`templates/dependabot-seal.yml`](templates/dependabot-seal.yml)), with the real seal step, seals exactly the secrets CI reads, with the Dependabot store's key.
 - `test/actionlint.test.mjs`: the reusable workflows and the installed caller files pass actionlint (required in this repo's CI).
-- `test/plugin.test.mjs`, `test/plugin-policy.test.mjs`: the manifests agree, and every file in `plugin/` is a type Anthropic's plugin directory accepts (Markdown, text, JSON, YAML, images; nothing that starts with `#!`).
+- `test/plugin.test.mjs`, `test/plugin-policy.test.mjs`: the manifests agree, and every file in `plugin/` is a type Anthropic's plugin directory accepts (Markdown, text, JSON, YAML, images; nothing that starts with `#!`), and the skills leave every GitHub setting and secret to you.
 - `test/release-pin.test.mjs`: the pinned commits run the code in this tree, and `CHANGELOG.md` holds the release's notes.
 - `test/release.test.mjs`: CI's release job tags the release commit and publishes its notes once, after the tests, and never moves a tag.
 - `test/actions-sim.test.mjs`: the GitHub rules the simulator copies.

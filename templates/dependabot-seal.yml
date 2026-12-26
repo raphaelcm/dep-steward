@@ -1,6 +1,7 @@
 # dep-steward: copies the secrets CI reads into Dependabot's own secret store,
-# sealed so no person or log sees a value. /dep-steward:install runs it; it
-# does nothing on its own. The sealing step is dep-steward's, at the commit
+# sealed so no person or log sees a value. You add this file and run it
+# yourself, following the README's "CI secrets for Dependabot"; it does nothing
+# on its own. The sealing step is dep-steward's, at the commit
 # pinned below. It is handed, by name, each secret the CI workflow reads, and
 # fails naming any it reads that this file does not pass.
 name: Dependabot seal CI secrets
@@ -9,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       public-key:
-        description: The Dependabot secret store's public key (the install skill fills it in)
+        description: The Dependabot secret store's public key (see the README's "CI secrets for Dependabot")
         required: true
         type: string
 
@@ -26,7 +27,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: raphaelcm/dep-steward/actions/seal@e805548e6fc467c9e2e9816fe778884ba32bd9f2 # v0.18.2
+      - uses: raphaelcm/dep-steward/actions/seal@9eaee0cd4b13b5d57d291ef67e4695096a67ece4 # v0.19.0
         with:
           ci-name: "__CI_NAME__"
           public-key: ${{ inputs.public-key }}

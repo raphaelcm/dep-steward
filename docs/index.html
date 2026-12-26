@@ -347,7 +347,7 @@ html.js .reveal.in{opacity:1;transform:none}
     <div class="grid3">
       <div class="card reveal">
         <h3 class="cmd"><span class="ns">/dep-steward:</span>install</h3>
-        <p>Checks the prerequisites in whatever repo you’re in, shows you each file it will write, then installs. Gives you the commands for the one step that needs a browser: minting the token.</p>
+        <p>Reads the workflows in whatever repo you’re in, shows you each file it will write, then writes them. The few steps on GitHub — a label, the token, one setting — are yours, and the README lists them.</p>
       </div>
       <div class="card reveal">
         <h3 class="cmd"><span class="ns">/dep-steward:</span>summary</h3>
@@ -355,7 +355,7 @@ html.js .reveal.in{opacity:1;transform:none}
       </div>
       <div class="card reveal">
         <h3 class="cmd"><span class="ns">/dep-steward:</span>uninstall</h3>
-        <p>Removes the pipeline from a repo — the files, the label, and the token from <strong>both</strong> secret stores. Forgetting the second one is the usual half-uninstall.</p>
+        <p>Deletes the pipeline’s files from a repo, and points you to the steps on GitHub: the label, and the token in <strong>both</strong> secret stores. Forgetting the second one is the usual half-uninstall.</p>
       </div>
     </div>
   </div>
@@ -366,10 +366,10 @@ html.js .reveal.in{opacity:1;transform:none}
   <div class="wrap">
     <div class="kicker">Getting started</div>
     <h2>Two minutes to a stewarded repo</h2>
-    <p class="lead"><code>/dep-steward:install</code> checks your repo, shows you each file it will write, and writes them: three short workflow files that run dep-steward’s pipeline at a version your repo pins, plus your Dependabot config. Running it again is safe.</p>
+    <p class="lead"><code>/dep-steward:install</code> checks your repo, shows you each file it will write, and writes them: two short workflow files that run dep-steward’s pipeline at a version your repo pins, plus your Dependabot config. Running it again is safe.</p>
     <ul class="prereqs">
       <li><a href="https://cli.github.com">GitHub CLI</a> authenticated with <code>repo</code> + <code>workflow</code> scopes.</li>
-      <li>A <code>CLAUDE_CODE_OAUTH_TOKEN</code>, minted with <code>claude setup-token</code> and stored in both of the repo’s secret stores. The install gives you the exact commands.</li>
+      <li>A <code>CLAUDE_CODE_OAUTH_TOKEN</code>, minted with <code>claude setup-token</code> and stored in both of the repo’s secret stores. <a href="https://github.com/raphaelcm/dep-steward#finish-the-setup-on-github">The README</a> gives you the exact commands.</li>
       <li>A CI workflow whose green status should gate merges.</li>
     </ul>
     <div class="slip">
