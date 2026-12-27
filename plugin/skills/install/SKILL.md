@@ -20,8 +20,8 @@ Read these files and tell the user what you found.
 
 When an earlier install exists, read its settings from `.github/workflows/dependabot-review.yml` before replacing it, and use them in step 3:
 
-- **model:** the value after `--model`, or of `model:`.
-- **assignee:** the login after `--add-assignee`, or of `assignee:`, or none.
+- **model:** the model the old file's Claude step is given, or the value of `model:`.
+- **assignee:** the login the old file assigns escalated PRs to, or the value of `assignee:`, or none.
 - **autofix:** on when the file has an `autofix:` job or `autofix: true`.
 - **regeneration:** the `REGENERATE_COMMAND` and `REGENERATE_PATHS` values in the `regenerate:` job's `env:`, and its other `env:` entries as `NAME=VALUE` lines, or the `regenerate-*` values.
 
@@ -41,46 +41,31 @@ Those files are replaced in step 4, and these are removed:
 | Regeneration | off | `regenerate-command`, `regenerate-paths`, `regenerate-env` in `dependabot-review.yml` |
 
 **Regeneration** is for a repo that commits code a generator writes from a dependency (a Prisma client, an API client) and whose CI checks it is in sync. After a bump, autofix can then push the regenerated code.
-- If the repo has `prisma/schema.prisma`, `schema.prisma` or a `prisma.config.*` and an npm lockfile, ask whether to turn it on.
-- For Prisma, the command is the `package.json` script that runs `prisma generate` (as `npm run <script>`), else `npx prisma generate`.
+- If the repo has `prisma/schema.prisma`, `schema.prisma` or a `prisma.config.*`, ask whether to turn it on.
+- What the repo needs and which command to give are in the dep-steward README's section "Regenerated output": https://github.com/raphaelcm/dep-steward#regenerated-output
 - The paths are the git-tracked `output` directories of its generators, space-separated.
 - `regenerate-env` takes `NAME=VALUE` lines for the variables the generator reads (Prisma's `env()` calls). These values are committed in the workflow, so they must be placeholders, never secrets.
 
 ## 4. Show what will change, then write it
 
-The two workflow files are `${CLAUDE_PLUGIN_ROOT}/templates/dependabot-review.yml` and `dependabot-automerge.yml`. Copy each to `.github/workflows/` under the same name, changing only the values in the settings table. The pinned commit after `@` is the release this plugin installs; keep it as it is.
+The templates are in this plugin's `templates/` folder, beside its `skills/` folder. The two workflow files are `templates/dependabot-review.yml` and `dependabot-automerge.yml`. Copy each to `.github/workflows/` under the same name, changing only the values in the settings table. The pinned commit after `@` is the release this plugin installs; keep it as it is.
 
-Write `.github/dependabot.yml` from `${CLAUDE_PLUGIN_ROOT}/templates/dependabot.yml`: one `updates:` entry per row below whose files exist at the repo root, plus `github-actions`, which is always included. Each entry has the form:
+Write `.github/dependabot.yml` from `templates/dependabot.yml`: an entry for `github-actions`, which is always included, plus one `updates:` entry for each row of the dep-steward README's table "Ecosystems the install writes" whose files exist at the repo root: https://github.com/raphaelcm/dep-steward#ecosystems-the-install-writes. Each row gives the entry's `package-ecosystem` and group. Each entry has the form:
 
 ```yaml
-  - package-ecosystem: npm
+  - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
       day: monday
     groups:
-      npm-minor-patch:
+      actions-minor-patch:
         update-types:
           - minor
           - patch
 ```
 
-| Files at the repo root | package-ecosystem | group |
-|---|---|---|
-| `package.json` | `npm` | `npm-minor-patch` |
-| `uv.lock` | `uv` | `uv-minor-patch` |
-| `requirements.txt`, `Pipfile`, `poetry.lock`, `setup.py`, or `pyproject.toml` without `uv.lock` | `pip` | `pip-minor-patch` |
-| `Cargo.toml` | `cargo` | `cargo-minor-patch` |
-| `go.mod` | `gomod` | `gomod-minor-patch` |
-| `Gemfile` or a `*.gemspec` | `bundler` | `bundler-minor-patch` |
-| `composer.json` | `composer` | `composer-minor-patch` |
-| `pom.xml` | `maven` | `maven-minor-patch` |
-| `build.gradle` or `build.gradle.kts` | `gradle` | `gradle-minor-patch` |
-| a `*.csproj`, `*.fsproj`, `*.vbproj` or `*.sln`, `packages.config`, or `Directory.Packages.props` | `nuget` | `nuget-minor-patch` |
-| `Dockerfile`, `Containerfile`, or a `*.dockerfile` | `docker` | `docker-minor-patch` |
-| (always) | `github-actions` | `actions-minor-patch` |
-
-The group names matter: the gate recognises a minor/patch group by them.
+The group names matter: the gate recognises a minor/patch group by them, and only for the ecosystems in that table.
 
 Before writing, show the user each file as it will be (and for a reinstall, the diff), then write them. If `.github/dependabot.yml` exists, say what it held: the new one replaces it.
 

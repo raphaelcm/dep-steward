@@ -2,6 +2,21 @@
 
 Each release's notes, newest first. When a release PR merges and main's tests pass, CI tags the release and publishes its notes from here as the GitHub release. Earlier releases are on the [releases page](https://github.com/raphaelcm/dep-steward/releases).
 
+## v0.19.1: The plugin's text names no package manager
+
+Anthropic's plugin directory refused v0.19.0 with an automatic check that matches words: "Commands in the plugin's text", tagging the install skill. Its rule names package managers such as npm, `${...}` placeholders in a skill, and Claude Code options. The install skill named every package manager Dependabot manages, in the table it writes `.github/dependabot.yml` from, and in its Prisma regeneration steps.
+
+- **The table moved to the README**, as [Ecosystems the install writes](https://github.com/raphaelcm/dep-steward#ecosystems-the-install-writes). `/dep-steward:install` reads it there and writes the same entries as before. `test/ecosystems.test.mjs` now holds that table to the gate's catalog.
+- **Which regeneration command to give** is in the README's [Regenerated output](https://github.com/raphaelcm/dep-steward#regenerated-output), which now also says the jobs need an npm lockfile.
+- The install skill no longer names Claude Code's model option or the plugin-root placeholder; it finds its templates beside its `skills/` folder.
+- A new test in `test/plugin-policy.test.mjs` fails CI when any file in `plugin/` names a package manager, or a skill holds a `${...}` placeholder or a Claude Code option.
+
+The review workflow, the gate and the seal step are unchanged apart from the pinned version.
+
+### Upgrading
+
+Merge the Dependabot PR that moves your workflow files to v0.19.1; the gate leaves it to you. No `with:` input changes.
+
 ## v0.19.0: The plugin only writes files; the GitHub side is yours, from the README
 
 Anthropic's plugin directory refused v0.18.2, and kept that decision on appeal, because the install skill had Claude change your repository's settings and secrets: it turned on auto-merge, checked and handled the token, and copied your CI's secrets into the Dependabot store through a workflow log. The directory does not list plugins whose instructions move credentials that way.
