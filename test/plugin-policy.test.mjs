@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 /**
  * Anthropic's plugin directory refuses a plugin from an organization it has
@@ -63,5 +64,28 @@ test('no file in plugin/ is a script under an allowed name', () => {
     const rel = relative(PLUGIN, f);
     if (!/\.(ya?ml)$/.test(rel)) continue;
     assert.doesNotMatch(readFileSync(f, 'utf8'), /^\s*run:/m, `${rel} runs shell; the pipeline's code belongs in dep-steward's reusable workflows`);
+  }
+});
+
+test('no file in plugin/ names a package manager, and no skill holds a placeholder or a Claude Code option', () => {
+  // v0.19.0 was refused for "Commands in the plugin's text" with the install
+  // skill tagged "(install)": the directory matches words, and its rule names
+  // package managers such as npm, `${...}` options in a skill's text, and
+  // Claude Code options. The ecosystem table that names Dependabot's package
+  // managers lives in the README (not scanned), which test/ecosystems.test.mjs
+  // holds to the gate's catalog.
+  const { ecosystemsFor } = createRequire(import.meta.url)(join(dirname(PLUGIN), 'actions/tools/ecosystems.cjs'));
+  const EVERYTHING = ['package.json', 'uv.lock', 'requirements.txt', 'Cargo.toml', 'go.mod', 'Gemfile', 'composer.json', 'pom.xml', 'build.gradle', 'app.csproj', 'Dockerfile'];
+  const managers = ecosystemsFor(EVERYTHING).ecosystems.map((e) => e.name).filter((n) => n !== 'github-actions');
+  const word = new RegExp(`\\b(${[...managers, 'npx', 'yarn', 'pnpm', 'poetry', 'pipenv', 'gem', 'brew'].join('|')})\\b`, 'i');
+  for (const f of files(PLUGIN)) {
+    const rel = relative(PLUGIN, f);
+    if (IMAGE.test(rel)) continue;
+    const text = readFileSync(f, 'utf8');
+    const hit = word.exec(text);
+    assert.equal(hit, null, `${rel} names a package manager: ${hit && hit[0]}`);
+    if (!rel.startsWith('skills/')) continue;
+    assert.doesNotMatch(text, /\$\{/, `${rel} holds a \${...} placeholder`);
+    assert.doesNotMatch(text, /--(model|allowedTools|allowed-tools|disallowedTools|add-dir|permission-mode|dangerously-skip-permissions|mcp-config|plugin-dir)\b/, `${rel} names a Claude Code option`);
   }
 });

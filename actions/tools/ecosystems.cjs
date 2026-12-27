@@ -8,8 +8,9 @@
  *
  *   - gate.cjs: ELIGIBLE_GROUP_PREFIXES, WHITELIST_EXACT, WHITELIST_REGEX
  *   - render-prompt.cjs: the human-readable ecosystem list
- *   - the install skill's table, which writes .github/dependabot.yml with the
- *     same group names (test/ecosystems.test.mjs holds the two together)
+ *   - the README's table "Ecosystems the install writes", which the install
+ *     skill writes .github/dependabot.yml from, with the same group names
+ *     (test/ecosystems.test.mjs holds the two together)
  *
  * Input: the names of the files at the root of the repo's DEFAULT branch
  * (never a PR's tree: a PR that adds a manifest must not widen the whitelist

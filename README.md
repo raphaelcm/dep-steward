@@ -93,6 +93,25 @@ Files written into your repo (review and commit them like any change):
 
 That is all the plugin changes. It does not touch your source, your existing CI workflow, your git history, or anything on GitHub: the steps below are yours.
 
+### Ecosystems the install writes
+
+`/dep-steward:install` writes one `.github/dependabot.yml` entry per row whose files are at your repo root. The gate recognises a minor/patch group by these names.
+
+| Files at the repo root | package-ecosystem | group |
+|---|---|---|
+| `package.json` | `npm` | `npm-minor-patch` |
+| `uv.lock` | `uv` | `uv-minor-patch` |
+| `requirements.txt`, `Pipfile`, `poetry.lock`, `setup.py`, or `pyproject.toml` without `uv.lock` | `pip` | `pip-minor-patch` |
+| `Cargo.toml` | `cargo` | `cargo-minor-patch` |
+| `go.mod` | `gomod` | `gomod-minor-patch` |
+| `Gemfile` or a `*.gemspec` | `bundler` | `bundler-minor-patch` |
+| `composer.json` | `composer` | `composer-minor-patch` |
+| `pom.xml` | `maven` | `maven-minor-patch` |
+| `build.gradle` or `build.gradle.kts` | `gradle` | `gradle-minor-patch` |
+| a `*.csproj`, `*.fsproj`, `*.vbproj` or `*.sln`, `packages.config`, or `Directory.Packages.props` | `nuget` | `nuget-minor-patch` |
+| `Dockerfile`, `Containerfile`, or a `*.dockerfile` | `docker` | `docker-minor-patch` |
+| (always) | `github-actions` | `actions-minor-patch` |
+
 ## Finish the setup on GitHub
 
 Run these yourself, in the repo, with `gh` (replace `<OWNER/REPO>`). The pipeline runs once they are done and the files above are on your default branch.
@@ -166,7 +185,7 @@ When autofix can't produce a clean, minimal fix — the evidence doesn't show th
 
 ### Regenerated output
 
-Some repos commit code a generator writes from a dependency: a Prisma client, an OpenAPI client. A bump that changes what the generator writes leaves that output stale, and a CI check that regenerates and diffs it goes red. The fix is to run the generator, which is mechanical, so no agent does it. Give `dependabot-review.yml` the command, the paths it writes, and any environment it needs (`/dep-steward:install` asks when it sees a Prisma schema):
+Some repos commit code a generator writes from a dependency: a Prisma client, an OpenAPI client. A bump that changes what the generator writes leaves that output stale, and a CI check that regenerates and diffs it goes red. The fix is to run the generator, which is mechanical, so no agent does it. Give `dependabot-review.yml` the command, the paths it writes, and any environment it needs (`/dep-steward:install` asks when it sees a Prisma schema). The jobs install with `npm ci`, so the repo needs a `package-lock.json` or `npm-shrinkwrap.json` at its root. For Prisma, the command is the `package.json` script that runs `prisma generate` (as `npm run <script>`), else `npx prisma generate`:
 
 ```yaml
       regenerate-command: npm run db:generate
@@ -200,7 +219,7 @@ They act on whatever repo you're currently in, and never write to your `~/.claud
 
 The plugin is the [`plugin/`](plugin) folder: its manifest, its three skills, and the workflow files the install writes. The pipeline's code is in [`actions/`](actions) and [`.github/workflows/`](.github/workflows), which is what your repo's workflow files call.
 
-**Without the plugin?** Copy `dependabot-review.yml` and `dependabot-automerge.yml` from [`plugin/templates/`](plugin/templates) into `.github/workflows/`, replace `__CI_NAME__` with your CI workflow's `name:` and `__ASSIGNEE__` with your GitHub login, and write `.github/dependabot.yml` with the entries the [install skill's table](plugin/skills/install/SKILL.md) lists. Then [finish the setup on GitHub](#finish-the-setup-on-github). The summary command is a plain file you can drop into any Claude command library:
+**Without the plugin?** Copy `dependabot-review.yml` and `dependabot-automerge.yml` from [`plugin/templates/`](plugin/templates) into `.github/workflows/`, replace `__CI_NAME__` with your CI workflow's `name:` and `__ASSIGNEE__` with your GitHub login, and write `.github/dependabot.yml` with the entries [Ecosystems the install writes](#ecosystems-the-install-writes) lists. Then [finish the setup on GitHub](#finish-the-setup-on-github). The summary command is a plain file you can drop into any Claude command library:
 
 ```sh
 mkdir -p ~/.claude/commands
@@ -226,7 +245,7 @@ Two things worth knowing:
 - **The whitelist is deliberately conservative.** Docker only auto-merges `Dockerfile`-style files, *not* arbitrary YAML — so a Dependabot bump to an image tag in a Kubernetes manifest is escalated to you rather than silently merged. Anything a routine bump touches that isn't a known manifest/lockfile → escalated, never auto-merged.
 - **Manifests are detected at the repo root** (`directory: /`). Monorepo/subdirectory manifests aren't auto-detected yet — you'd add entries by hand.
 
-Adding an ecosystem is one clause in `ecosystems.cjs` (its `package-ecosystem`, Dependabot's branch slug, and its manifest paths) and one row in the install skill's table; a test holds the two together. The branch slug is Dependabot's own — for most ecosystems it equals the config value, but three don't (`npm`→`npm_and_yarn`, `gomod`→`go_modules`, `github-actions`→`github_actions`), which is exactly the kind of thing this tool gets right for you.
+Adding an ecosystem is one clause in `ecosystems.cjs` (its `package-ecosystem`, Dependabot's branch slug, and its manifest paths) and one row in [Ecosystems the install writes](#ecosystems-the-install-writes); a test holds the two together. The branch slug is Dependabot's own — for most ecosystems it equals the config value, but three don't (`npm`→`npm_and_yarn`, `gomod`→`go_modules`, `github-actions`→`github_actions`), which is exactly the kind of thing this tool gets right for you.
 
 **How much does it cost in tokens?**
 Only singleton and major bumps trigger a model review; grouped minor/patch PRs merge with zero model calls. A major-bump review is one bounded agent run (≤60 turns).
@@ -271,7 +290,7 @@ node --test test/*.test.mjs
 The tests run the shipped files themselves, through a step simulator (`test/lib/actions-sim.mjs`) that runs each `run:` block with bash and stubs only GitHub and the agents:
 
 - `test/gate.test.mjs`: the gate's decision logic, including that a change to dep-steward's own workflow files is always left to a person.
-- `test/ecosystems.test.mjs`: the install skill's `dependabot.yml` table and the gate's ecosystems agree.
+- `test/ecosystems.test.mjs`: the README's `dependabot.yml` table and the gate's ecosystems agree.
 - `test/workflows.test.mjs`: the structure of the reusable workflows and the caller files: hook wiring, token scopes, wake-ups, arming and disarming, escalation, and that each caller passes only inputs its workflow declares.
 - `test/workflow-shell.test.mjs`: every `run:` block parses under `bash -n`.
 - `test/autofix-push.test.mjs` and `test/regenerate.test.mjs`: the autofix and regeneration jobs end to end (only the agent is simulated), pushing through real `git` to a local server that records who pushed.
@@ -280,7 +299,7 @@ The tests run the shipped files themselves, through a step simulator (`test/lib/
 - `test/permissions.test.mjs`: no job that runs an agent can push, merge, or mint a token that could; each caller grants at least what its workflow's jobs need.
 - `test/ci-secrets.test.mjs`: the seal job ([`templates/dependabot-seal.yml`](templates/dependabot-seal.yml)), with the real seal step, seals exactly the secrets CI reads, with the Dependabot store's key.
 - `test/actionlint.test.mjs`: the reusable workflows and the installed caller files pass actionlint (required in this repo's CI).
-- `test/plugin.test.mjs`, `test/plugin-policy.test.mjs`: the manifests agree, and every file in `plugin/` is a type Anthropic's plugin directory accepts (Markdown, text, JSON, YAML, images; nothing that starts with `#!`), and the skills leave every GitHub setting and secret to you.
+- `test/plugin.test.mjs`, `test/plugin-policy.test.mjs`: the manifests agree, and every file in `plugin/` is a type Anthropic's plugin directory accepts (Markdown, text, JSON, YAML, images; nothing that starts with `#!`) and names no package manager, and the skills leave every GitHub setting and secret to you.
 - `test/release-pin.test.mjs`: the pinned commits run the code in this tree, and `CHANGELOG.md` holds the release's notes.
 - `test/release.test.mjs`: CI's release job tags the release commit and publishes its notes once, after the tests, and never moves a tag.
 - `test/actions-sim.test.mjs`: the GitHub rules the simulator copies.
