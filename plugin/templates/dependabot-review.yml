@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   review:
-    uses: raphaelcm/dep-steward/.github/workflows/review.yml@9eaee0cd4b13b5d57d291ef67e4695096a67ece4 # v0.19.0
+    uses: raphaelcm/dep-steward/.github/workflows/review.yml@e744ae112628bf67b17897ca5edc702eb42481d9 # v0.19.1
     with:
       pr_number: ${{ inputs.pr_number && format('{0}', inputs.pr_number) || '' }}
       model: claude-opus-4-8
