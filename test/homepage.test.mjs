@@ -60,24 +60,21 @@ test('the commands the page advertises are the skills that exist', () => {
   }
 });
 
-test('the plugin install lines are byte-identical to the README’s', () => {
-  // Two copies of a two-command sequence is two things to drift. The page is
-  // the surface a stranger runs the commands from, so it must carry the
-  // README’s exactly — a wrong marketplace id or plugin id resolves nothing
-  // and reads to them as a broken product, not a typo.
+test('the plugin install line is byte-identical to the README’s', () => {
+  // The page is the surface a stranger runs the command from, so it must carry
+  // the README’s exactly: a wrong plugin id resolves nothing and reads to them
+  // as a broken product, not a typo.
   const readme = readFileSync(join(REPO, 'README.md'), 'utf8');
   const cmds = [...readme.matchAll(/^\/plugin (?:marketplace add|install) \S+$/gm)].map((m) => m[0]);
   assert.deepEqual(
     cmds,
-    ['/plugin marketplace add raphaelcm/dep-steward', '/plugin install dep-steward@dep-steward'],
-    'the README must document both plugin commands, add before install',
+    ['/plugin install dep-steward', '/plugin marketplace add raphaelcm/dep-steward', '/plugin install dep-steward@dep-steward'],
+    'the README must document the directory install first, then the repo-marketplace install, add before install',
   );
-  for (const cmd of cmds) {
-    assert.ok(text.includes(cmd), `the page must carry the README’s "${cmd}" verbatim`);
-  }
+  assert.ok(text.includes(cmds[0]), `the page must carry the README’s "${cmds[0]}" verbatim`);
   const copies = [...html.matchAll(/data-copy='([^']+)'/g)].map((m) => m[1]).filter((c) => c.startsWith('/plugin'));
   assert.ok(copies.length >= 1, 'the plugin slip needs a copy button');
-  assert.ok(copies.every((c) => cmds.includes(c)), 'every plugin copy button must copy one of the README’s commands');
+  assert.ok(copies.every((c) => c === cmds[0]), 'every plugin copy button must copy the README’s directory install command');
 });
 
 test('the page is self-contained: no external stylesheets, scripts, or images', () => {
