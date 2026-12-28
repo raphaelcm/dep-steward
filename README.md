@@ -10,11 +10,10 @@ This is not blind merging. `dep-steward` configures Dependabot to **auto-update*
 
 ## Install
 
-dep-steward is a [Claude Code plugin](https://code.claude.com/docs/en/plugins), and this repo is its own marketplace. Add it once:
+dep-steward is a [Claude Code plugin](https://code.claude.com/docs/en/plugins) in Anthropic's plugin directory. Install it once:
 
 ```
-/plugin marketplace add raphaelcm/dep-steward
-/plugin install dep-steward@dep-steward
+/plugin install dep-steward
 ```
 
 Then, in the repo you want to protect:
@@ -23,7 +22,14 @@ Then, in the repo you want to protect:
 /dep-steward:install
 ```
 
-It reads your workflows, shows you each file it will write, and writes them. Then you [finish the setup on GitHub](#finish-the-setup-on-github): a label, the token, and one repo setting. Running it again is safe. (From a shell, the first two are `claude plugin marketplace add raphaelcm/dep-steward` and `claude plugin install dep-steward@dep-steward`.)
+It reads your workflows, shows you each file it will write, and writes them. Then you [finish the setup on GitHub](#finish-the-setup-on-github): a label, the token, and one repo setting. Running it again is safe. (From a shell, the first command is `claude plugin install dep-steward`.)
+
+This repo is also a marketplace of its own, so you can install straight from it instead:
+
+```
+/plugin marketplace add raphaelcm/dep-steward
+/plugin install dep-steward@dep-steward
+```
 
 ### What gets installed
 

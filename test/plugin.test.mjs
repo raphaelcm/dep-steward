@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 /**
  * Claude Code plugin packaging.
  *
- * The plugin lives in plugin/. The repo root is its own single-plugin
- * marketplace pointing there, so users can install it with:
+ * The plugin lives in plugin/. Users install it from Anthropic's plugin
+ * directory with `/plugin install dep-steward`. The repo root is also its own
+ * single-plugin marketplace pointing there, so it installs with:
  *   /plugin marketplace add raphaelcm/dep-steward
  *   /plugin install dep-steward@dep-steward
  *
